@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GROVE STREET HUSTLE 3D</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090514;color:#fff;font-family:"Courier New",monospace;user-select:none}
+#game,#game canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#game canvas{image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#hud button,#hud .panel,#hud .topbar,#hud .bottombar,#hud .overlay,button{pointer-events:auto}
+.topbar{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:8px 14px;background:rgba(20,8,42,.9);border:2px solid #ffcf33;box-shadow:0 0 0 2px #6b2d8b,0 4px 0 #000;white-space:nowrap;font-weight:bold;font-size:14px}
+.topbar span{color:#ffe66d}
+.panel{position:absolute;top:76px;width:252px;max-height:calc(100vh - 160px);overflow-y:auto;padding:8px;background:rgba(18,8,38,.9);border:2px solid #8e44ad;box-shadow:0 0 0 2px #000}
+#inventory{left:8px}
+#upgrades{right:8px}
+.panel h2{margin:2px 0 6px;color:#ffcf33;font-size:14px;text-align:center;text-shadow:2px 2px #000}
+.item{display:flex;align-items:center;gap:4px;margin:3px 0;padding:3px;background:rgba(255,255,255,.06);font-size:11px}
+.item .dot{width:10px;height:10px;flex:none;border:1px solid #fff}
+.item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .stock{color:#7dffa8;min-width:34px;text-align:right}
+button{font-family:"Courier New",monospace;font-weight:bold;font-size:11px;color:#ffe66d;background:#351b55;border:2px solid #ff8c42;padding:4px 6px;margin:2px;cursor:pointer;box-shadow:2px 2px 0 #000}
+button:hover:not(:disabled){background:#5b2b82;color:#fff;transform:translate(-1px,-1px)}
+button:active:not(:disabled){transform:translate(1px,1px);box-shadow:none}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{font-size:18px;padding:12px 24px;background:#d35400;border-color:#ffe66d;color:#fff;text-shadow:2px 2px #000}
+button.danger{border-color:#ff4757;color:#ff9aa2}
+.bottombar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:6px 10px;background:rgba(20,8,42,.88);border:2px solid #8e44ad;font-size:11px;white-space:nowrap}
+#radioBtn{min-width:190px}
+#toasts{position:absolute;top:130px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+.toast{padding:7px 14px;background:rgba(20,8,42,.95);border:2px solid #ffe66d;color:#fff;font-weight:bold;font-size:13px;box-shadow:3px 3px 0 #000;animation:toastIn .2s steps(3)}
+@keyframes toastIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+#eventBanner{position:absolute;top:72px;left:50%;transform:translateX(-50%);padding:8px 14px;background:rgba(80,0,30,.92);border:2px solid #ff4757;color:#fff;font-weight:bold;text-align:center;font-size:13px}
+#eventBanner button{margin-left:8px}
+#heatWrap{display:inline-flex;align-items:center;gap:4px}
+#heatBar{width:70px;height:10px;background:#311b3f;border:1px solid #fff}
+#heatFill{height:100%;width:0;background:linear-gradient(90deg,#ffe66d,#ff4757)}
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(5,0,20,.42);text-align:center}
+.hidden{display:none!important}
+.overlay.hidden{display:none}
+.titleCard{max-width:760px;padding:28px;background:rgba(15,5,35,.88);border:4px solid #ffcf33;box-shadow:0 0 0 4px #6b2d8b,8px 8px 0 #000}
+.titleCard h1{margin:0;color:#ffe66d;font-size:clamp(30px,6vw,64px);line-height:.95;text-shadow:4px 4px 0 #d35400,8px 8px 0 #000;letter-spacing:-2px}
+.titleCard h2{margin:12px 0;color:#ff9ff3;font-size:18px}
+.titleCard p{color:#d8c7ff;font-size:13px;line-height:1.5}
+.titleCard .controls{margin:16px 0;color:#7dffa8;font-size:12px}
+#rebirthModal .titleCard{border-color:#ff9ff3}
+#cloutList{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:12px 0;text-align:left}
+#cloutList button{font-size:10px}
+.small{font-size:11px;color:#c9b8ff}
+@media(max-width:900px){.panel{width:190px;font-size:10px}.topbar{gap:7px;font-size:11px;padding:6px}.bottombar{font-size:9px}.item{font-size:9px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+  <div class="topbar">
+    <span id="cashHud">Cash $500</span>
+    <span id="incomeHud">$0.0/s</span>
+    <span id="respectHud">Respect Lv 1</span>
+    <span id="clockHud">Day 08:00</span>
+    <span id="heatWrap">Heat <div id="heatBar"><div id="heatFill"></div></div><b id="heatHud">0%</b></span>
+  </div>
+  <div id="inventory" class="panel"><h2>STORE STOCK</h2><div id="inventoryList"></div></div>
+  <div id="upgrades" class="panel">
+    <h2>HUSTLE UPGRADES</h2>
+    <button data-action="shelf" id="shelfBtn">Upgrade Shelves</button>
+    <button data-action="expand" id="expandBtn">Expand Store</button>
+    <button data-action="decor" data-decor="neon" id="neonBtn">Neon Sign</button>
+    <button data-action="decor" data-decor="palm" id="palmBtn">Potted Palms</button>
+    <button data-action="decor" data-decor="arcade" id="arcadeBtn">Arcade Cabinet</button>
+    <h2>3D STAFF</h2>
+    <button data-action="hire" data-staff="cashier" id="cashierBtn">Hire Cashier</button>
+    <button data-action="hire" data-staff="stocker" id="stockerBtn">Hire Stocker</button>
+    <button data-action="hire" data-staff="security" id="securityBtn">Hire Security</button>
+    <h2>REBIRTH</h2>
+    <button data-action="rebirth" id="rebirthBtn">Expand to Las Vegas</button>
+    <div id="cloutInfo" class="small" style="text-align:center;margin:4px">Grove Clout: 0</div>
+    <div id="cloutList"></div>
+  </div>
+  <div id="eventBanner" class="hidden"></div>
+  <div id="toasts"></div>
+  <div class="bottombar">
+    <span>WASD Move · Space Jump · E Register · Drag Orbit · Wheel Zoom</span>
+    <button id="radioBtn" data-action="radio">RADIO: OFF</button>
+    <button data-action="reset" class="danger">RESET SAVE</button>
+  </div>
+</div>
+<div id="titleScreen" class="overlay">
+  <div class="titleCard">
+    <h1>GROVE STREET<br>HUSTLE 3D</h1>
+    <h2>Sun-drenched streets. Digital dollar bills.</h2>
+    <p>Restock the block, ring up lowrider customers, hire a crew, survive the heat, and expand all the way to Las Vegas.</p>
+    <div class="controls">WASD / ARROWS MOVE · SPACE JUMP · E RING UP · CLICK REGISTER / CASH / SHELVES</div>
+    <button id="startBtn" class="primary">START HUSTLIN'</button>
+    <p class="small">Progress saves automatically in this browser.</p>
+  </div>
+</div>
+<div id="rebirthModal" class="overlay hidden">
+  <div class="titleCard">
+    <h1>LAS VEGAS OR BUST</h1>
+    <h2 id="rebirthText">Rebirth resets your hustle for permanent Grove Clout.</h2>
+    <p>Each rebirth permanently doubles your cash multiplier. Clout perks stay forever.</p>
+    <button id="confirmRebirth" class="primary">DO THE REBIRTH</button>
+    <button data-action="closeRebirth">NOT YET</button>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const rand = (a,b) => a+Math.random()*(b-a);
+const SAVE_KEY = 'groveStreetHustle3D_v1';
+const ITEM_DEFS = [
+  {id:'paint',name:'Green Spray Paint',tier:0,price:8,cost:3,color:'#39ff88',unlock:1},
+  {id:'bandana',name:'Bandanas',tier:0,price:12,cost:4,color:'#ff4757',unlock:1},
+  {id:'batteries',name:'Boombox Batteries',tier:0,price:15,cost:5,color:'#ffa502',unlock:1},
+  {id:'soda',name:'40oz Sodas',tier:0,price:10,cost:3,color:'#1e90ff',unlock:1},
+  {id:'vinyl',name:'Vinyl Records',tier:0,price:20,cost:7,color:'#c56cf0',unlock:1},
+  {id:'sneakers',name:'Retro Low-Tops',tier:1,price:35,cost:12,color:'#f1f2f6',unlock:2},
+  {id:'tees',name:'Oversized White Tees',tier:1,price:30,cost:10,color:'#f8f8f8',unlock:2},
+  {id:'chains',name:'Gold Chains',tier:1,price:60,cost:22,color:'#ffd32a',unlock:2},
+  {id:'rims',name:'Custom Rim Sets',tier:1,price:75,cost:28,color:'#a4b0be',unlock:2},
+  {id:'hydraulics',name:'Hydraulic Kits',tier:1,price:90,cost:34,color:'#ff6b6b',unlock:2},
+  {id:'lowrider',name:'Display Lowrider Minis',tier:2,price:150,cost:60,color:'#ff9f43',unlock:4},
+  {id:'console',name:'Studio Mixing Consoles',tier:2,price:180,cost:75,color:'#54a0ff',unlock:4},
+  {id:'arcade',name:'Retro Arcade Cabinets',tier:2,price:220,cost:95,color:'#ff6b98',unlock:4}
+];
+const PERK_DEFS = [
+  {id:'startCash',name:'Head Start',desc:'+$500 start',max:5,cost:1},
+  {id:'speed',name:'Rolling Shoes',desc:'+10% speed',max:5,cost:1},
+  {id:'golden',name:'Golden Register',desc:'+25% sales',max:5,cost:2},
+  {id:'magnet',name:'Cash Magnet',desc:'Bigger pickup range',max:3,cost:2},
+  {id:'heat',name:'Cool Head',desc:'-15% heat gain',max:3,cost:2}
+];
+function freshInventory(){const inv={};ITEM_DEFS.forEach((item,i)=>inv[item.id]=item.tier===0?12:0);return inv}
+function loadSave(){try{return JSON.parse(localStorage.getItem(SAVE_KEY))||{}}catch(e){return {}}}
+const saved=loadSave();
+const state={
+  started:false,cash:saved.cash??500,totalEarned:saved.totalEarned??0,respect:saved.respect??0,
+  rebirths:saved.rebirths??0,clout:saved.clout??0,perks:Object.assign({startCash:0,speed:0,golden:0,magnet:0,heat:0},saved.perks),
+  inventory:Object.assign(freshInventory(),saved.inventory),staff:Object.assign({cashier:false,stocker:false,security:false},saved.staff),
+  shelfLevel:saved.shelfLevel??0,decor:Object.assign({neon:false,palm:false,arcade:false},saved.decor),
+  expansion:saved.expansion??0,heat:saved.heat??0,achievements:saved.achievements||[],radio:saved.radio??0,
+  customersServed:saved.customersServed??0,dayTime:saved.dayTime??0.32,playTime:0
+};
+const level=()=>1+Math.floor(state.respect/120);
+const capacity=()=>12+state.shelfLevel*6+state.expansion*4;
+const multiplier=()=>(1+state.rebirths)*(1+state.perks.golden*.25);
+const passiveRate=()=>(state.decor.arcade ? .8 : 0)+(state.decor.neon ? .2 : 0)+state.rebirths*.1;
+const priceFor=item=>Math.round(item.price*(1+state.shelfLevel*.08)*multiplier());
+const restockCost=item=>item.cost*5;
+const shelfCost=()=>300*(state.shelfLevel+1);
+const expansionCost=()=>2500*(state.expansion+1);
+const staffCosts={cashier:500,stocker:750,security:1000};
+const decorCosts={neon:400,palm:250,arcade:600};
+const clock=()=>{const total=Math.floor(state.dayTime*24*60);return `${String(Math.floor(total/60)%24).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`};
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({cash:state.cash,totalEarned:state.totalEarned,respect:state.respect,rebirths:state.rebirths,clout:state.clout,perks:state.perks,inventory:state.inventory,staff:state.staff,shelfLevel:state.shelfLevel,decor:state.decor,expansion:state.expansion,heat:state.heat,achievements:state.achievements,radio:state.radio,customersServed:state.customersServed,dayTime:state.dayTime}))}catch(e){}}
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x87ceeb,24,75);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,180);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(1);
+renderer.outputEncoding=THREE.sRGBEncoding;
+$('game').appendChild(renderer.domElement);
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(Math.max(320,Math.floor(w*.55)),Math.max(180,Math.floor(h*.55)),false);renderer.domElement.style.width='100%';renderer.domElement.style.height='100%';camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+const hemi=new THREE.HemisphereLight(0xffe0b2,0x352045,.75);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffd27a,1);scene.add(sun);
+const ambient=new THREE.AmbientLight(0x5b3a7e,.35);scene.add(ambient);
+
+function pixelTexture(base,accent,size=16){const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,size,size);x.fillStyle=accent;for(let i=0;i<size*size/9;i++){const px=Math.floor(Math.random()*size),py=Math.floor(Math.random()*size);x.fillRect(px,py,1,1)}x.strokeStyle='rgba(0,0,0,.16)';x.strokeRect(.5,.5,size-1,size-1);const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return t}
+function textTexture(text,fg='#ffe66d',bg='#170b2e',w=256,h=64,font=28){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,w,h);x.strokeStyle=fg;x.lineWidth=4;x.strokeRect(2,2,w-4,h-4);x.fillStyle=fg;x.font=`bold ${font}px monospace`;x.textAlign='center';x.textBaseline='middle';x.fillText(text,w/2,h/2);const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return t}
+function textSprite(text,fg='#fff',bg='#170b2e',scale=2.4){const font=text.length>18?16:text.length>12?20:28;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:textTexture(text,fg,bg,256,64,font),transparent:true,depthTest:false}));s.scale.set(scale,scale/4,1);return s}
+const MAT={
+  asphalt:new THREE.MeshLambertMaterial({map:pixelTexture('#292633','#45404f')}),
+  sidewalk:new THREE.MeshLambertMaterial({map:pixelTexture('#8d8798','#b9b2c2')}),
+  grass:new THREE.MeshLambertMaterial({map:pixelTexture('#28713d','#3d9b52')}),
+  wall:new THREE.MeshLambertMaterial({map:pixelTexture('#d98e4a','#f2b56b')}),
+  floor:new THREE.MeshLambertMaterial({map:pixelTexture('#e8d8b0','#fff0c9',8)}),
+  shelf:new THREE.MeshLambertMaterial({color:0x6b3f2a}),
+  metal:new THREE.MeshLambertMaterial({color:0x9aa5b1}),
+  dark:new THREE.MeshLambertMaterial({color:0x24152f}),
+  glass:new THREE.MeshLambertMaterial({color:0x8ee8ff,transparent:true,opacity:.42}),
+  cash:new THREE.MeshLambertMaterial({color:0x35d06f,emissive:0x0b4d25}),
+  white:new THREE.MeshLambertMaterial({color:0xf4f4f4}),
+  black:new THREE.MeshLambertMaterial({color:0x17121f}),
+  red:new THREE.MeshLambertMaterial({color:0xe84118,emissive:0x5c0b00}),
+  blue:new THREE.MeshLambertMaterial({color:0x30a8ff,emissive:0x003c66}),
+  neon:new THREE.MeshBasicMaterial({color:0xff6bdb})
+};
+function box(parent,w,h,d,mat,x=0,y=0,z=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m}
+function cyl(parent,rt,rb,h,mat,x=0,y=0,z=0,segments=8){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),mat);m.position.set(x,y,z);parent.add(m);return m}
+function markAction(group,action,data={}){group.traverse(o=>{o.userData.action=action;Object.assign(o.userData,data)})}
+function createPerson(shirt=0x2ecc71,pants=0x2d3436,skin=0xc68642){const g=new THREE.Group();const shirtMat=new THREE.MeshLambertMaterial({color:shirt});const pantsMat=new THREE.MeshLambertMaterial({color:pants});const skinMat=new THREE.MeshLambertMaterial({color:skin});box(g,.72,1,.42,shirtMat,0,1.25,0);box(g,.56,.56,.52,skinMat,0,2.02,0);box(g,.6,.13,.56,new THREE.MeshLambertMaterial({color:0xe84118}),0,1.82,0);const ll=box(g,.25,.82,.28,pantsMat,-.19,.43,0),rl=box(g,.25,.82,.28,pantsMat,.19,.43,0);const la=box(g,.18,.82,.2,shirtMat,-.47,1.27,0),ra=box(g,.18,.82,.2,shirtMat,.47,1.27,0);box(g,.2,.16,.24,MAT.black,-.19,.05,.08);box(g,.2,.16,.24,MAT.black,.19,.05,.08);g.userData.parts={ll,rl,la,ra};return g}
+function animatePerson(g,t,moving=true){const p=g.userData.parts;if(!p)return;const s=moving?Math.sin(t*9)*.55:0;p.ll.rotation.x=s;p.rl.rotation.x=-s;p.la.rotation.x=-s*.7;p.ra.rotation.x=s*.7}
+const player=createPerson(0x27ae60,0x2d3436,0x8d5524);player.position.set(0,0,3.4);scene.add(player);
+const playerTag=textSprite('YOU','#7dffa8','#170b2e',1.2);playerTag.position.y=2.75;player.add(playerTag);
+
+const world=new THREE.Group();scene.add(world);
+box(world,70,.2,10,MAT.asphalt,0,-.12,12);
+box(world,70,.2,2,MAT.sidewalk,0,-.08,6);
+box(world,70,.2,2,MAT.sidewalk,0,-.08,18);
+box(world,70,.2,5,MAT.grass,0,-.15,21);
+box(world,70,.2,5,MAT.grass,0,-.15,2.5);
+for(let x=-32;x<=32;x+=4){box(world,2,.02,.18,MAT.white,x,.01,11.5);box(world,2,.02,.18,MAT.white,x,.01,15.5)}
+for(let x=-30;x<=30;x+=6){box(world,.18,.02,7,MAT.white,x,.01,13.5)}
+const palms=[];
+function makePalm(x,z){const g=new THREE.Group();cyl(g,.22,.38,3.4,new THREE.MeshLambertMaterial({color:0x8d5524}),0,1.7,0,7);for(let i=0;i<6;i++){const leaf=box(g,1.8,.12,.42,new THREE.MeshLambertMaterial({color:i%2?0x2e8b57:0x3cb371}),0,3.45,0);leaf.rotation.y=i*Math.PI/3;leaf.rotation.z=.28;leaf.position.x=Math.cos(i*Math.PI/3)*.65;leaf.position.z=Math.sin(i*Math.PI/3)*.65}g.position.set(x,0,z);world.add(g);palms.push({g,phase:rand(0,6)})}
+[[-24,5],[-15,5],[-7,5],[8,5],[17,5],[26,5],[-20,18.5],[20,18.5]].forEach(p=>makePalm(p[0],p[1]));
+for(let x=-28;x<=28;x+=14){const g=new THREE.Group();cyl(g,.09,.13,4,MAT.metal,0,2,0,6);box(g,.8,.18,.5,MAT.dark,0,4,0);const lamp=box(g,.55,.12,.35,new THREE.MeshBasicMaterial({color:0xffe0a3}),0,3.9,0);g.position.set(x,0,6);world.add(g);const light=new THREE.PointLight(0xffb85c,0,10);light.position.set(x,3.8,6);world.add(light);lamp.userData.streetLamp=true;palms.push({g,phase:x,light})}
+const fenceMat=new THREE.MeshLambertMaterial({color:0x777777,transparent:true,opacity:.65});
+for(let x=-30;x<=30;x+=2){if(Math.abs(x)<12)continue;box(world,.06,1.8,.06,MAT.metal,x,.9,4.7);box(world,2,.05,.05,fenceMat,x+1,1.6,4.7);box(world,2,.05,.05,fenceMat,x+1,.4,4.7)}
+
+const cars=[];
+function makeCar(color=0x8e44ad,police=false){const g=new THREE.Group();const bodyMat=new THREE.MeshLambertMaterial({color});box(g,3,.55,1.35,bodyMat,0,.65,0);box(g,1.5,.55,1.1,police?MAT.white:bodyMat,-.25,1.15,0);box(g,1.25,.35,1.12,MAT.glass,-.25,1.25,0);for(const x of [-1,1])for(const z of [-.68,.68]){const w=cyl(g,.32,.32,.18,MAT.black,x,.38,z,10);w.rotation.x=Math.PI/2}const headMat=new THREE.MeshBasicMaterial({color:0xfff2a8});box(g,.12,.22,.28,headMat,1.52,.7,-.42);box(g,.12,.22,.28,headMat,1.52,.7,.42);box(g,.12,.2,.25,MAT.red,-1.52,.7,-.42);box(g,.12,.2,.25,MAT.red,-1.52,.7,.42);if(police){box(g,.45,.18,.35,MAT.red,-.35,1.55,-.25);box(g,.45,.18,.35,MAT.blue,-.35,1.55,.25);box(g,3.05,.18,1.36,MAT.black,0,.65,0)}g.userData.headMat=headMat;return g}
+[[0x8e44ad,1,11],[0x16a085,-1,15.5],[0xd35400,1,15.5]].forEach((c,i)=>{const g=makeCar(c[0]);g.position.set(rand(-25,25),0,c[2]);world.add(g);cars.push({g,speed:c[1]*rand(3,5),lane:c[2],phase:rand(0,6)})});
+const policeCar=makeCar(0x222222,true);policeCar.visible=false;world.add(policeCar);
+
+const ambientPeds=[];
+for(let i=0;i<6;i++){const g=createPerson([0xe84118,0x3498db,0xf1c40f,0x9b59b6][i%4]);g.position.set(rand(-25,25),0,i%2?5.8:6.4);world.add(g);ambientPeds.push({g,speed:rand(.5,1.1)*(i%2?1:-1),phase:rand(0,6)})}
+
+let storeGroup,decorGroup,shelves=[],registerGroup,doorPivot,supplyPos=new THREE.Vector3();
+const shopSize=()=>({w:12+state.expansion*4,d:10+state.expansion*2});
+function shelfTarget(index){const s=shelves[index];if(!s)return new THREE.Vector3();const v=new THREE.Vector3(0,0,.95).applyAxisAngle(new THREE.Vector3(0,1,0),s.group.rotation.y);return s.group.position.clone().add(v)}
+function queuePosition(i){return new THREE.Vector3(0,0,3.5+i*.75)}
+function makeShelf(item,index,pos,rot){const g=new THREE.Group();box(g,1.45,2.25,.12,MAT.shelf,0,1.12,-.25);box(g,.12,2.25,.55,MAT.shelf,-.66,1.12,0);box(g,.12,2.25,.55,MAT.shelf,.66,1.12,0);box(g,1.25,1.95,.06,MAT.dark,0,1.15,-.17);const products=[];for(let level=0;level<3;level++){box(g,1.35,.09,.7,MAT.metal,0,.45+level*.65,.08);for(let p=0;p<4;p++){const mat=new THREE.MeshLambertMaterial({color:new THREE.Color(item.color)});const product=box(g,.22,.34,.24,mat,-.45+p*.3,.68+level*.65,.25);products.push(product)}}const label=textSprite(item.name,'#fff','#351b55',1.35);label.position.set(0,2.55,0);g.add(label);g.position.copy(pos);g.rotation.y=rot;markAction(g,'shelf',{itemIndex:index});storeGroup.add(g);shelves[index]={group:g,products,itemIndex:index}}
+function buildStore(){if(storeGroup)scene.remove(storeGroup);storeGroup=new THREE.Group();scene.add(storeGroup);shelves=[];const {w,d}=shopSize();box(storeGroup,w,.2,d,MAT.floor,0,-.08,0);box(storeGroup,w,3,.3,MAT.wall,0,1.5,-d/2);box(storeGroup,.3,3,d,MAT.wall,-w/2,1.5,0);box(storeGroup,.3,3,d,MAT.wall,w/2,1.5,0);const segment=w/2-.8;box(storeGroup,segment,3,.3,MAT.wall,-(.8+segment/2),1.5,d/2);box(storeGroup,segment,3,.3,MAT.wall,.8+segment/2,1.5,d/2);box(storeGroup,1.6,.65,.3,MAT.wall,0,2.68,d/2);box(storeGroup,.12,2.4,.18,MAT.metal,-.82,1.2,d/2);box(storeGroup,.12,2.4,.18,MAT.metal,.82,1.2,d/2);doorPivot=new THREE.Group();doorPivot.position.set(-.8,0,d/2);box(doorPivot,1.5,2.25,.08,MAT.glass,.75,1.15,0);box(doorPivot,.08,2.25,.12,MAT.metal,1.5,1.15,0);storeGroup.add(doorPivot);const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.4,1.15),new THREE.MeshBasicMaterial({map:textTexture('GROVE HUSTLE','#ffe66d','#16102e',256,64,26)}));sign.position.set(0,3.35,d/2+.18);storeGroup.add(sign);const signBack=sign.clone();signBack.rotation.y=Math.PI;signBack.position.z=-d/2-.18;storeGroup.add(signBack);registerGroup=new THREE.Group();box(registerGroup,3,1,1,MAT.shelf,0,.5,0);box(registerGroup,3.15,.12,1.15,MAT.metal,0,1.05,0);box(registerGroup,.8,.55,.65,MAT.dark,0,1.35,0);box(registerGroup,.55,.18,.4,new THREE.MeshBasicMaterial({color:0x7dffa8}),0,1.52,.34);registerGroup.position.set(0,0,2.35);markAction(registerGroup,'register');storeGroup.add(registerGroup);const positions=[];for(let i=0;i<5;i++)positions.push({p:new THREE.Vector3(-w/2+.65,0,-d/2+1.5+i*1.8),r:Math.PI/2});for(let i=5;i<10;i++)positions.push({p:new THREE.Vector3(w/2-.65,0,-d/2+1.5+(i-5)*1.8),r:-Math.PI/2});for(let i=10;i<13;i++)positions.push({p:new THREE.Vector3(-3+(i-10)*3,0,-d/2+.65),r:0});ITEM_DEFS.forEach((item,i)=>makeShelf(item,i,positions[i].p,positions[i].r));supplyPos.set(-w/2+1.5,0,-d/2+1.2);for(let i=0;i<5;i++)box(storeGroup,.7,.55,.7,new THREE.MeshLambertMaterial({color:0xa86b32}),supplyPos.x+(i%2)*.65,.28+Math.floor(i/2)*.55,supplyPos.z);ITEM_DEFS.forEach((item,i)=>updateShelfVisual(i))}
+function updateShelfVisual(index){const s=shelves[index];if(!s)return;const item=ITEM_DEFS[index],count=state.inventory[item.id]||0,cap=capacity();s.products.forEach((p,i)=>p.visible=i<Math.ceil(count/cap*s.products.length))}
+function arcadeModel(x,z,rot=0){const g=new THREE.Group();box(g,1,2,.8,MAT.dark,0,1,0);box(g,.75,.65,.08,new THREE.MeshBasicMaterial({color:0x54a0ff}),0,1.45,.43);box(g,.8,.18,.5,MAT.metal,0,.85,.5);for(let i=0;i<3;i++)cyl(g,.07,.07,.08,[MAT.red,MAT.blue,MAT.neon][i],-.25+i*.25,1,.52,8).rotation.x=Math.PI/2;g.position.set(x,0,z);g.rotation.y=rot;markAction(g,'arcade');return g}
+function buildDecor(){if(decorGroup)scene.remove(decorGroup);decorGroup=new THREE.Group();scene.add(decorGroup);const {w,d}=shopSize();if(state.decor.neon){const n=textSprite('OPEN 24/7','#ff6bdb','#16102e',2.8);n.position.set(w/2-.4,2.4,-d/2+.5);decorGroup.add(n);const light=new THREE.PointLight(0xff4fd8,1.2,8);light.position.set(0,2.5,0);decorGroup.add(light)}if(state.decor.palm){makePot(-w/2+1.2,d/2-1.2);makePot(w/2-1.2,d/2-1.2)}if(state.decor.arcade){decorGroup.add(arcadeModel(w/2-1.3,-1.5,-Math.PI/2));decorGroup.add(arcadeModel(w/2-1.3,.2,-Math.PI/2))}}
+function makePot(x,z){const g=new THREE.Group();cyl(g,.35,.45,.55,new THREE.MeshLambertMaterial({color:0xb05c2a}),0,.28,0,8);cyl(g,.08,.12,1.2,new THREE.MeshLambertMaterial({color:0x8d5524}),0,1.1,0,6);for(let i=0;i<5;i++){const leaf=box(g,.9,.08,.25,new THREE.MeshLambertMaterial({color:0x3cb371}),0,1.75,0);leaf.rotation.y=i*Math.PI*2/5;leaf.rotation.z=.35}g.position.set(x,0,z);decorGroup.add(g)}
+buildStore();buildDecor();
+
+const cashier=createPerson(0xf1c40f);cashier.position.set(0,0,1.45);scene.add(cashier);
+const stocker=createPerson(0x3498db);scene.add(stocker);
+const security=createPerson(0x2c3e50,0x17202a,0x6b4226);scene.add(security);
+cashier.visible=state.staff.cashier;stocker.visible=state.staff.stocker;security.visible=state.staff.security;
+const stockerAI={mode:'idle',timer:2,item:null,target:null};
+
+const customers=[],cashDrops=[],floaters=[];
+let spawnTimer=2,eventTimer=45,rushTimer=0,rogueTimer=35,cashierTimer=0,saveTimer=0,hudTimer=0,uiTimer=0,police=null,partyLight=null;
+function chooseItem(){const available=ITEM_DEFS.filter(i=>level()>=i.unlock&&state.inventory[i.id]>0);const pool=available.length?available:ITEM_DEFS.filter(i=>level()>=i.unlock);return pool[Math.floor(Math.random()*pool.length)]||ITEM_DEFS[0]}
+function spawnCustomer(rogue=false){if(customers.length>=15)return;const item=chooseItem();const g=createPerson(rogue?0xe84118:[0xe84118,0x3498db,0xf1c40f,0x9b59b6,0x1abc9c][Math.floor(rand(0,5))]);g.position.set(rand(-18,18),0,rand(5.8,6.6));scene.add(g);const bubble=textSprite(rogue?'SHOPLIFTER!':item.name,rogue?'#ff4757':'#fff',rogue?'#4a0018':'#170b2e',rogue?2.8:2.4);bubble.position.y=2.85;g.add(bubble);const patienceMax=25+(state.decor.arcade?10:0)+(state.decor.neon?5:0);const npc={g,item,rogue,state:rogue?'rogueArrive':'arrive',target:new THREE.Vector3(0,0,shopSize().d/2+1.5),timer:0,patience:patienceMax,patienceMax,speed:rand(1.25,1.8),bubble,queueTime:0,phase:rand(0,6)};customers.push(npc)}
+function removeCustomer(npc){scene.remove(npc.g);const i=customers.indexOf(npc);if(i>=0)customers.splice(i,1)}
+function carryItem(npc){if(npc.carried)return;npc.carried=box(npc.g,.3,.3,.3,new THREE.MeshLambertMaterial({color:new THREE.Color(npc.item.color)}),.45,1.15,.35)}
+function dropCarried(npc){if(npc.carried){npc.g.remove(npc.carried);npc.carried=null}}
+function moveToward(g,target,speed,dt,t){const dx=target.x-g.position.x,dz=target.z-g.position.z,dist=Math.hypot(dx,dz);if(dist<.18)return true;const step=Math.min(dist,speed*dt);g.position.x+=dx/dist*step;g.position.z+=dz/dist*step;g.rotation.y=Math.atan2(dx,dz);animatePerson(g,t,true);return false}
+function floatText(text,pos,fg='#7dffa8'){const s=textSprite(text,fg,'#170b2e',2);s.position.copy(pos);s.position.y+=2.8;scene.add(s);floaters.push({s,life:1.5})}
+function spawnCash(amount,pos){amount=Math.max(2,Math.round(amount));const count=clamp(Math.round(amount/12),2,8);let left=amount;for(let i=0;i<count;i++){const value=i===count-1?left:Math.max(1,Math.floor(amount/count));left-=value;const g=new THREE.Group();const layers=3+Math.floor(Math.random()*4);for(let j=0;j<layers;j++)box(g,.55,.07,.28,MAT.cash,0,j*.08,0);g.position.copy(pos);g.position.x+=rand(-.5,.5);g.position.z+=rand(-.5,.5);g.position.y=1.5;scene.add(g);const drop={g,value,vel:new THREE.Vector3(rand(-1.4,1.4),rand(1.5,3),rand(-1.4,1.4)),life:0,collectible:false};markAction(g,'cash',{drop});cashDrops.push(drop)}if(cashDrops.length>45){const old=cashDrops.shift();scene.remove(old.g)}}
+function collectDrop(drop){const i=cashDrops.indexOf(drop);if(i<0)return;state.cash+=drop.value;state.totalEarned+=drop.value;floatText(`+$${drop.value}`,player.position);sound('coin');scene.remove(drop.g);cashDrops.splice(i,1);checkAchievements()}
+function serveCustomer(npc,auto=false){if(!npc||npc.state!=='queue')return;if((state.inventory[npc.item.id]||0)<=0){toast(`${npc.item.name} is out of stock!`);npc.patience=0;return}state.inventory[npc.item.id]--;const base=priceFor(npc.item);const patienceRatio=clamp(npc.patience/npc.patienceMax,0,1);const tip=Math.round(base*(.12+.18*patienceRatio)*(state.decor.arcade?1.25:1)*(rushTimer>0?2:1));const total=base+tip;state.cash+=base;state.totalEarned+=base;state.respect+=1+npc.item.tier*2;state.customersServed++;state.heat=clamp(state.heat+.8*(1-state.perks.heat*.15)*(state.staff.security ? .7 : 1),0,100);spawnCash(tip+2,registerGroup.position);floatText(`+$${total}`,npc.g.position);sound('cash');updateShelfVisual(ITEM_DEFS.indexOf(npc.item));dropCarried(npc);npc.state='leaving';npc.target=new THREE.Vector3(0,0,shopSize().d/2+1.5);npc.bubble.visible=false;checkAchievements();renderInventory()}
+function tryServe(){if(!state.started)return;if(player.position.distanceTo(registerGroup.position)>3.4){toast('Get closer to the checkout counter.');return}const q=getQueue();if(!q.length){toast('No customers at the register.');return}serveCustomer(q[0])}
+function getQueue(){return customers.filter(c=>c.state==='queue').sort((a,b)=>a.queueTime-b.queueTime)}
+function catchRogue(npc){if(!npc.rogue)return;const reward=75+state.rebirths*25;state.cash+=reward;state.totalEarned+=reward;state.respect+=15;floatText(`+$${reward} RESPECT`,npc.g.position,'#ffe66d');toast('Shoplifter stopped! Bonus cash and Respect.');sound('level');dropCarried(npc);npc.rogue=false;npc.state='leaving';npc.target=new THREE.Vector3(0,0,shopSize().d/2+1.5);npc.bubble.visible=false;checkAchievements()}
+
+function toast(text){const el=document.createElement('div');el.className='toast';el.textContent=text;$('toasts').appendChild(el);setTimeout(()=>el.remove(),3800)}
+const achievements=[{id:'grand',name:'$1,000 Earned',test:()=>state.totalEarned>=1000},{id:'hire',name:'First Hire',test:()=>Object.values(state.staff).some(Boolean)},{id:'expand',name:'First Store Expansion',test:()=>state.expansion>0},{id:'customers',name:'100 Customers Served',test:()=>state.customersServed>=100},{id:'vegas',name:'Grove to Vegas',test:()=>state.rebirths>0},{id:'rich',name:'$25,000 Hustle',test:()=>state.totalEarned>=25000}];
+function checkAchievements(){achievements.forEach(a=>{if(a.test()&&!state.achievements.includes(a.id)){state.achievements.push(a.id);toast(`ACHIEVEMENT: ${a.name}`);sound('level')}})}
+
+let audioCtx=null,masterGain=null;
+const radio={mode:state.radio,nextNote:0,step:0};
+const radioNames=['OFF','West Coast Funk','Chill Lo-Fi','High-Tempo Hustle'];
+function initAudio(){if(audioCtx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx=new AC();masterGain=audioCtx.createGain();masterGain.gain.value=.16;masterGain.connect(audioCtx.destination)}
+function tone(freq,duration,type='square',when=0,volume=.2){if(!audioCtx)return;const t=audioCtx.currentTime+Math.max(0,when),o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(masterGain);o.start(t);o.stop(t+duration)}
+function sound(name){if(!audioCtx)return;if(name==='cash'){tone(880,.08,'square',0,.25);tone(1320,.16,'square',.08,.25)}else if(name==='coin'){tone(1200,.06,'square');tone(1800,.1,'square',.05)}else if(name==='upgrade'){tone(220,.1,'sawtooth');tone(330,.1,'sawtooth',.09);tone(440,.18,'sawtooth',.18)}else if(name==='level'){[523,659,784,1047].forEach((f,i)=>tone(f,.16,'square',i*.09,.22))}else if(name==='siren'){tone(650,.25,'sawtooth');tone(900,.25,'sawtooth',.25)}else if(name==='error'){tone(120,.2,'sawtooth')}}
+function updateMusic(){if(!audioCtx||radio.mode===0)return;const now=audioCtx.currentTime;if(radio.nextNote<now)radio.nextNote=now;const durations=[0,.28,.44,.16],waves=['','sawtooth','triangle','square'],bass=[[110,110,146.8,98],[98,130.8,146.8,130.8],[110,164.8,146.8,98]][radio.mode-1],lead=[[220,261.6,329.6,293.7],[196,246.9,293.7,246.9],[329.6,392,440,523.3]][radio.mode-1];while(radio.nextNote<now+.3){const step=radio.nextNote-now,dur=durations[radio.mode];tone(bass[radio.step%4],dur*.8,waves[radio.mode],step,.12);if(radio.step%2===0)tone(lead[(radio.step/2)%4|0],dur*.45,waves[radio.mode],step,.07);if(radio.mode===3&&radio.step%2===0)tone(55,.05,'square',step,.18);radio.step++;radio.nextNote+=dur}}
+
+const keys={};let cameraYaw=0,cameraDist=7,jumpY=0,jumpVel=0,onGround=true,walkTime=0;
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();if(onGround&&state.started){jumpVel=5.2;onGround=false}}if(e.code==='KeyE')tryServe();if(e.code==='Escape')$('rebirthModal').classList.add('hidden')});
+addEventListener('keyup',e=>keys[e.code]=false);
+let drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:false};renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;cameraYaw-=dx*.005;drag.x=e.clientX;drag.y=e.clientY});
+renderer.domElement.addEventListener('pointerup',e=>{if(drag&&!drag.moved)handleClick(e);drag=null});
+renderer.domElement.addEventListener('wheel',e=>{cameraDist=clamp(cameraDist+e.deltaY*.01,4,12);e.preventDefault()},{passive:false});
+const raycaster=new THREE.Raycaster(),mouse=new THREE.Vector2();
+function handleClick(e){const r=renderer.domElement.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-(e.clientY-r.top)/r.height*2+1;raycaster.setFromCamera(mouse,camera);const hits=raycaster.intersectObjects(scene.children,true);for(const hit of hits){let o=hit.object;while(o){if(o.userData.action){const a=o.userData.action;if(a==='register')tryServe();else if(a==='cash'&&player.position.distanceTo(o.getWorldPosition(new THREE.Vector3()))<4)collectDrop(o.userData.drop);else if(a==='shelf'){const item=ITEM_DEFS[o.userData.itemIndex];if(player.position.distanceTo(shelves[o.userData.itemIndex].group.position)<3)restock(item);else toast('Walk closer to that shelf to restock.')}else if(a==='arcade'){sound('coin');toast('Arcade boosts patience and tips!')}return}o=o.parent}}}
+function isBlocked(x,z){const {w,d}=shopSize();if(x<-27||x>27||z<-8||z>18)return true;const side=Math.abs(Math.abs(x)-w/2)<.28&&Math.abs(z)<d/2;const back=Math.abs(z+d/2)<.28&&Math.abs(x)<w/2;const front=Math.abs(z-d/2)<.28&&Math.abs(x)<w/2&&Math.abs(x)>.82;return side||back||front}
+function updatePlayer(dt){let forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),right=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);const dir=new THREE.Vector3();if(forward||right){dir.add(new THREE.Vector3(-Math.sin(cameraYaw),0,-Math.cos(cameraYaw)).multiplyScalar(forward));dir.add(new THREE.Vector3(Math.cos(cameraYaw),0,-Math.sin(cameraYaw)).multiplyScalar(right));dir.normalize();const speed=3.2*(1+state.perks.speed*.1);if(!isBlocked(player.position.x+dir.x*speed*dt,player.position.z))player.position.x+=dir.x*speed*dt;if(!isBlocked(player.position.x,player.position.z+dir.z*speed*dt))player.position.z+=dir.z*speed*dt;player.rotation.y=Math.atan2(dir.x,dir.z);walkTime+=dt;animatePerson(player,walkTime,true)}else animatePerson(player,walkTime,false);if(!onGround){jumpVel-=12*dt;jumpY+=jumpVel*dt;if(jumpY<=0){jumpY=0;jumpVel=0;onGround=true}}player.position.y=jumpY}
+
+function updateCustomers(dt,t){
+  for(let i=customers.length-1;i>=0;i--){
+    const n=customers[i];
+    if(n.rogue){
+      if(player.position.distanceTo(n.g.position)<1.25){catchRogue(n);continue}
+      if(n.state==='rogueArrive'){
+        if(moveToward(n.g,n.target,n.speed,dt,t)){n.state='rogueEnter';n.target.set(0,0,shopSize().d/2-1)}
+      }else if(n.state==='rogueEnter'){
+        if(moveToward(n.g,n.target,n.speed,dt,t)){n.state='rogueShelf';n.target.copy(shelfTarget(ITEM_DEFS.indexOf(n.item)))}
+      }else if(n.state==='rogueShelf'){
+        if(moveToward(n.g,n.target,n.speed,dt,t)){carryItem(n);n.state='rogueDoor';n.target.set(0,0,shopSize().d/2+1.5)}
+      }else if(n.state==='rogueDoor'){
+        if(moveToward(n.g,n.target,n.speed*1.25,dt,t)){n.state='rogueExit';n.target.set(n.g.position.x+22,0,6)}
+      }else if(n.state==='rogueExit'){
+        if(moveToward(n.g,n.target,n.speed*1.25,dt,t)){state.inventory[n.item.id]=Math.max(0,state.inventory[n.item.id]-3);state.heat=clamp(state.heat+20,0,100);toast('Tagging crew stole stock and raised Heat!');removeCustomer(n);continue}
+      }
+      animatePerson(n.g,t+n.phase,true);continue;
+    }
+    if(n.state!=='leaving'&&n.state!=='exit'){
+      n.patience-=dt*(n.state==='queue' ? .7 : 1);
+      if(n.patience<=0){state.respect=Math.max(0,state.respect-2);state.heat=clamp(state.heat+2,0,100);toast(`${n.item.name} customer got impatient.`);removeCustomer(n);continue}
+    }
+    if(n.state==='arrive'){
+      if(moveToward(n.g,n.target,n.speed,dt,t)){n.state='enter';n.target.set(0,0,shopSize().d/2-1)}
+    }else if(n.state==='enter'){
+      if(moveToward(n.g,n.target,n.speed,dt,t)){n.state='shelf';n.target.copy(shelfTarget(ITEM_DEFS.indexOf(n.item)))}
+    }else if(n.state==='shelf'){
+      if(moveToward(n.g,n.target,n.speed,dt,t)){n.state='picking';n.timer=rand(1,2)}
+    }else if(n.state==='picking'){
+      n.timer-=dt;if(n.timer<=0){carryItem(n);n.state='queue';n.queueTime=state.playTime;n.bubble.visible=false}
+    }else if(n.state==='queue'){
+      const q=getQueue(),idx=q.indexOf(n);n.target.copy(queuePosition(idx));moveToward(n.g,n.target,n.speed*.7,dt,t);
+    }else if(n.state==='leaving'){
+      if(moveToward(n.g,n.target,n.speed,dt,t)){n.state='exit';n.target.set(n.g.position.x+22,0,6)}
+    }else if(n.state==='exit'){
+      if(moveToward(n.g,n.target,n.speed*1.3,dt,t)){removeCustomer(n);continue}
+    }
+    animatePerson(n.g,t+n.phase,n.state!=='picking');
+  }
+}
+function updateCash(dt){for(let i=cashDrops.length-1;i>=0;i--){const d=cashDrops[i];d.life+=dt;d.vel.y-=9.8*dt;d.g.position.addScaledVector(d.vel,dt);if(d.g.position.y<.16){d.g.position.y=.16;d.vel.y=Math.abs(d.vel.y)*.32;d.vel.x*=.72;d.vel.z*=.72}if(d.life>.7)d.collectible=true;const dist=d.g.position.distanceTo(player.position);if(d.collectible&&(dist<1.05||(state.perks.magnet>0&&dist<4+state.perks.magnet))){if(state.perks.magnet>0&&dist>1.05){d.g.position.lerp(player.position.clone().setY(.4),dt*5)}else collectDrop(d)}else if(d.life>25)collectDrop(d)}}
+function updateFloaters(dt){for(let i=floaters.length-1;i>=0;i--){const f=floaters[i];f.life-=dt;f.s.position.y+=dt*1.2;f.s.material.opacity=clamp(f.life,0,1);if(f.life<=0){scene.remove(f.s);floaters.splice(i,1)}}}
+function updateStaff(dt,t){cashier.visible=state.staff.cashier;stocker.visible=state.staff.stocker;security.visible=state.staff.security;if(!state.staff.cashier&&!state.staff.stocker&&!state.staff.security)return;if(state.staff.cashier){cashier.position.set(0,0,1.45);cashier.rotation.y=Math.PI;animatePerson(cashier,t,false);cashierTimer-=dt;if(cashierTimer<=0){const q=getQueue();if(q.length){serveCustomer(q[0],true);cashierTimer=1.35}else cashierTimer=.4}}if(state.staff.stocker){if(stockerAI.mode==='idle'){stockerAI.timer-=dt;if(stockerAI.timer<=0){const item=ITEM_DEFS.find(i=>level()>=i.unlock&&state.inventory[i.id]<capacity()*.5);const cost=item?item.cost*3:0;if(item&&state.cash>=cost){state.cash-=cost;stockerAI.item=item;stockerAI.mode='toSupply';stockerAI.target=supplyPos.clone();stocker.position.copy(supplyPos).add(new THREE.Vector3(1,0,1))}else stockerAI.timer=3}}else{const arrived=moveToward(stocker,stockerAI.target,2.2,dt,t);if(arrived){if(stockerAI.mode==='toSupply'){stockerAI.mode='toShelf';stockerAI.target=shelfTarget(ITEM_DEFS.indexOf(stockerAI.item))}else{state.inventory[stockerAI.item.id]=Math.min(capacity(),state.inventory[stockerAI.item.id]+4);updateShelfVisual(ITEM_DEFS.indexOf(stockerAI.item));stockerAI.mode='idle';stockerAI.timer=4;stockerAI.item=null;sound('coin')}}}}if(state.staff.security){const rogue=customers.find(c=>c.rogue);if(rogue){security.position.lerp(rogue.g.position,dt*2);if(security.position.distanceTo(rogue.g.position)<1.5)catchRogue(rogue)}else{security.position.set(Math.sin(t*.8)*2,0,shopSize().d/2-1);security.rotation.y=Math.sin(t*.8)>0?Math.PI/2:-Math.PI/2}animatePerson(security,t,true)}}
+
+function startRush(){rushTimer=30;toast('BLOCK PARTY! Double tips for 30 seconds!');sound('level');for(let i=0;i<5;i++)spawnCustomer();if(!partyLight){partyLight=new THREE.PointLight(0xff4fd8,0,20);partyLight.position.set(0,4,7);scene.add(partyLight)}}
+function spawnPolice(){policeCar.visible=true;policeCar.position.set(-28,0,11);policeCar.children.forEach(c=>c.visible=true);police={timer:20,fine:250+state.rebirths*50,leaving:false};sound('siren');toast('POLICE! Pay the fine or lay low!');updateEventBanner()}
+function payFine(){if(!police)return;state.cash=Math.max(0,state.cash-police.fine);state.heat=0;toast(`Fine paid: $${police.fine}`);police.leaving=true;policeCar.visible=false;police=null;updateEventBanner()}
+function layLow(){if(!police)return;state.heat=35;toast('You laid low. Heat cooled, but the block lost business.');policeCar.visible=false;police=null;updateEventBanner()}
+let eventBannerKey='';
+function updateEventBanner(){const b=$('eventBanner');let key='',html='',bg='';if(police){key=`police-${Math.ceil(police.timer)}-${police.fine}`;html=`POLICE CRUISER — Fine $${police.fine} · ${Math.ceil(police.timer)}s <button data-action="payFine">PAY FINE</button><button data-action="layLow">LAY LOW</button>`;bg='rgba(80,0,30,.92)'}else if(rushTimer>0){key=`rush-${Math.ceil(rushTimer)}`;html=`BLOCK PARTY · Double tips · ${Math.ceil(rushTimer)}s`;bg='rgba(80,0,80,.92)'}if(key!==eventBannerKey){eventBannerKey=key;if(key){b.classList.remove('hidden');b.style.background=bg;if(police)b.innerHTML=html;else b.textContent=html}else{b.classList.add('hidden');b.style.background=''}}}
+function updateEvents(dt){
+  eventTimer-=dt;rogueTimer-=dt;spawnTimer-=dt;
+  if(eventTimer<=0&&rushTimer<=0){startRush();eventTimer=rand(75,120)}
+  if(rushTimer>0){rushTimer-=dt;if(partyLight)partyLight.intensity=1.5+Math.sin(state.playTime*8)*.8;if(rushTimer<=0){toast('Block party ended.');if(partyLight)partyLight.intensity=0}}
+  if(rogueTimer<=0&&!customers.some(c=>c.rogue)){spawnCustomer(true);rogueTimer=rand(55,90)}
+  if(spawnTimer<=0){spawnCustomer();spawnTimer=rushTimer>0?rand(.35,.8):rand(3.5,6)}
+  if(state.heat>=99.5&&!police){state.heat=100;spawnPolice()}
+  if(police){
+    police.timer-=dt;
+    if(!police.leaving){policeCar.position.x=Math.min(0,policeCar.position.x+dt*8);policeCar.children.forEach(c=>{if(c.material===MAT.red||c.material===MAT.blue)c.visible=Math.sin(state.playTime*12)>0})}
+    if(police.timer<=0){state.cash=Math.max(0,state.cash-police.fine);state.heat=25;toast(`Police took an automatic $${police.fine} fine.`);policeCar.visible=false;police=null}
+  }
+  updateEventBanner();
+}
+
+function restock(item){if(level()<item.unlock){toast(`${item.name} unlocks at Respect Lv ${item.unlock}.`);sound('error');return}if(state.inventory[item.id]>=capacity()){toast('Shelf is already full.');return}const cost=restockCost(item);if(state.cash<cost){toast('Not enough cash.');sound('error');return}state.cash-=cost;state.inventory[item.id]=Math.min(capacity(),state.inventory[item.id]+5);updateShelfVisual(ITEM_DEFS.indexOf(item));sound('upgrade');renderInventory()}
+function buyShelf(){const cost=shelfCost();if(state.shelfLevel>=4){toast('Shelves are maxed out.');return}if(state.cash<cost){toast('Not enough cash.');return}state.cash-=cost;state.shelfLevel++;sound('upgrade');toast(`Shelves upgraded to Lv ${state.shelfLevel}!`);renderAll()}
+function expandStore(){if(state.expansion>=2){toast('Store is fully expanded.');return}const cost=expansionCost();if(state.cash<cost){toast('Not enough cash.');return}state.cash-=cost;state.expansion++;buildStore();buildDecor();sound('upgrade');toast('Store expanded! More floor space and shelf capacity.');checkAchievements();renderAll()}
+function hire(staff){if(state.staff[staff])return;const cost=staffCosts[staff];if(state.cash<cost){toast('Not enough cash.');return}state.cash-=cost;state.staff[staff]=true;sound('upgrade');toast(`${staff[0].toUpperCase()+staff.slice(1)} hired!`);checkAchievements();renderAll()}
+function buyDecor(kind){if(state.decor[kind])return;const cost=decorCosts[kind];if(state.cash<cost){toast('Not enough cash.');return}state.cash-=cost;state.decor[kind]=true;buildDecor();sound('upgrade');toast(`${kind[0].toUpperCase()+kind.slice(1)} installed!`);renderAll()}
+function openRebirth(){if(state.totalEarned<25000){toast('Earn $25,000 this cycle to unlock Las Vegas.');return}$('rebirthText').textContent=`Rebirth grants ${Math.max(1,Math.floor(state.totalEarned/25000))} Grove Clout and a permanent x${state.rebirths+2} cash multiplier.`;$('rebirthModal').classList.remove('hidden')}
+function doRebirth(){const gain=Math.max(1,Math.floor(state.totalEarned/25000));state.clout+=gain;state.rebirths++;state.cash=500+state.perks.startCash*500;state.totalEarned=0;state.respect=0;state.inventory=freshInventory();state.staff={cashier:false,stocker:false,security:false};state.shelfLevel=0;state.decor={neon:false,palm:false,arcade:false};state.expansion=0;state.heat=0;if(police){policeCar.visible=false;police=null}rushTimer=0;eventBannerKey='';stockerAI.mode='idle';stockerAI.item=null;customers.splice(0).forEach(n=>scene.remove(n.g));cashDrops.splice(0).forEach(d=>scene.remove(d.g));buildStore();buildDecor();$('rebirthModal').classList.add('hidden');sound('level');toast(`WELCOME TO LAS VEGAS! +${gain} Grove Clout`);checkAchievements();save();renderAll()}
+function buyPerk(id){const def=PERK_DEFS.find(p=>p.id===id),lv=state.perks[id],cost=def.cost*(lv+1);if(lv>=def.max||state.clout<cost)return;state.clout-=cost;state.perks[id]++;if(id==='startCash')state.cash+=500;sound('upgrade');toast(`${def.name} upgraded to Lv ${state.perks[id]}!`);save();renderAll()}
+function cycleRadio(){radio.mode=(radio.mode+1)%4;state.radio=radio.mode;radio.nextNote=0;radio.step=0;$('radioBtn').textContent=`RADIO: ${radioNames[radio.mode]}`;save()}
+
+function renderInventory(){$('inventoryList').innerHTML=ITEM_DEFS.map((item,i)=>{const locked=level()<item.unlock,full=state.inventory[item.id]>=capacity(),cost=restockCost(item);return `<div class="item"><span class="dot" style="background:${item.color}"></span><span class="name" title="${item.name}">${item.name}</span><span class="stock">${locked?'Lv'+item.unlock:state.inventory[item.id]+'/'+capacity()}</span><button data-action="restock" data-item="${item.id}" ${locked||full||state.cash<cost?'disabled':''}>$${cost}</button></div>`}).join('')}
+function renderUpgrades(){$('shelfBtn').textContent=state.shelfLevel>=4?'Shelves Maxed':`Shelves Lv ${state.shelfLevel} — $${shelfCost()}`;$('shelfBtn').disabled=state.shelfLevel>=4||state.cash<shelfCost();$('expandBtn').textContent=state.expansion>=2?'Store Maxed':`Expand Store — $${expansionCost()}`;$('expandBtn').disabled=state.expansion>=2||state.cash<expansionCost();for(const kind of ['neon','palm','arcade']){const b=$(kind+'Btn');b.textContent=state.decor[kind]?`${kind[0].toUpperCase()+kind.slice(1)} Installed`:`${kind[0].toUpperCase()+kind.slice(1)} — $${decorCosts[kind]}`;b.disabled=state.decor[kind]||state.cash<decorCosts[kind]}for(const staff of ['cashier','stocker','security']){const b=$(staff+'Btn');b.textContent=state.staff[staff]?`${staff[0].toUpperCase()+staff.slice(1)} Hired`:`Hire ${staff[0].toUpperCase()+staff.slice(1)} — $${staffCosts[staff]}`;b.disabled=state.staff[staff]||state.cash<staffCosts[staff]}$('rebirthBtn').disabled=state.totalEarned<25000;$('rebirthBtn').textContent=state.totalEarned>=25000?'EXPAND TO LAS VEGAS':`Vegas at $25,000 ($${Math.floor(state.totalEarned).toLocaleString()})`;$('cloutInfo').textContent=`Grove Clout: ${state.clout} · Permanent x${1+state.rebirths} cash`;$('cloutList').innerHTML=PERK_DEFS.map(p=>{const lv=state.perks[p.id],cost=p.cost*(lv+1);return `<button data-action="perk" data-perk="${p.id}" ${lv>=p.max||state.clout<cost?'disabled':''}>${p.name} ${lv}/${p.max}<br>${p.desc} · ${lv>=p.max?'MAX':cost+' Clout'}</button>`}).join('')}
+function renderHUD(){$('cashHud').textContent=`Cash $${Math.floor(state.cash).toLocaleString()}`;$('incomeHud').textContent=`$${passiveRate().toFixed(1)}/s`;$('respectHud').textContent=`Respect Lv ${level()} · ${state.respect}`;$('clockHud').textContent=`Day ${clock()}`;$('heatHud').textContent=`${Math.floor(state.heat)}%`;$('heatFill').style.width=`${state.heat}%`}
+function renderAll(){$('radioBtn').textContent=`RADIO: ${radioNames[radio.mode]}`;renderInventory();renderUpgrades();renderHUD()}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b)return;const a=b.dataset.action;if(a==='restock')restock(ITEM_DEFS.find(i=>i.id===b.dataset.item));else if(a==='shelf')buyShelf();else if(a==='expand')expandStore();else if(a==='hire')hire(b.dataset.staff);else if(a==='decor')buyDecor(b.dataset.decor);else if(a==='rebirth')openRebirth();else if(a==='perk')buyPerk(b.dataset.perk);else if(a==='radio')cycleRadio();else if(a==='reset'){if(confirm('Reset all Grove Street Hustle progress?')){localStorage.removeItem(SAVE_KEY);location.reload()}}else if(a==='payFine')payFine();else if(a==='layLow')layLow();else if(a==='closeRebirth')$('rebirthModal').classList.add('hidden')});
+$('startBtn').addEventListener('click',()=>{initAudio();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();state.started=true;$('titleScreen').classList.add('hidden');toast('Welcome to Grove Street! Restock shelves and press E at the register.');sound('level')});
+$('confirmRebirth').addEventListener('click',doRebirth);
+
+function updateWorld(dt,t){state.dayTime=(state.dayTime+dt/240)%1;const angle=(state.dayTime-.25)*Math.PI*2,height=Math.sin(angle),day=clamp(height*2+.35,0,1),sunset=clamp(1-Math.abs(height)*4,0,1)*clamp((height+.35)*2,0,1);const night=new THREE.Color(0x140b2e),dayColor=new THREE.Color(0x87ceeb),sunsetColor=new THREE.Color(0xff8c42),sky=night.clone().lerp(dayColor,day).lerp(sunsetColor,sunset*.65);scene.background=sky;scene.fog.color.copy(sky);sun.position.set(Math.cos(angle)*35,height*45,Math.sin(angle)*25);sun.intensity=.15+day*.95;sun.color.set(sunset>.3?0xff8c42:0xffd27a);hemi.intensity=.25+day*.55;ambient.intensity=.25+(1-day)*.25;cars.forEach(c=>{c.g.position.x+=c.speed*dt;if(c.speed>0&&c.g.position.x>34)c.g.position.x=-34;if(c.speed<0&&c.g.position.x<-34)c.g.position.x=34;c.g.position.y=Math.abs(Math.sin(t*3+c.phase))*.07+(Math.sin(t*.7+c.phase)>.96 ? .35 : 0);c.g.userData.headMat.color.set(day>.35?0x777766:0xfff2a8)});policeCar.userData.headMat.color.set(day>.35?0x777766:0xfff2a8);palms.forEach(p=>{if(p.light)p.light.intensity=(1-day)*1.4;else p.g.rotation.z=Math.sin(t*.8+p.phase)*.025});ambientPeds.forEach(p=>{p.g.position.x+=p.speed*dt;if(p.g.position.x>29)p.g.position.x=-29;if(p.g.position.x<-29)p.g.position.x=29;animatePerson(p.g,t+p.phase,true)});if(doorPivot)doorPivot.rotation.y=Math.sin(t*1.7)*.22}
+function updateCamera(dt,t){if(!state.started){const a=t*.08;camera.position.set(Math.sin(a)*18,8+Math.sin(t*.2)*2,12+Math.cos(a)*18);camera.lookAt(0,1.5,4);return}const target=player.position.clone().add(new THREE.Vector3(0,1.4,0)),desired=target.clone().add(new THREE.Vector3(Math.sin(cameraYaw)*cameraDist,cameraDist*.62+1.8,Math.cos(cameraYaw)*cameraDist));camera.position.lerp(desired,1-Math.pow(.002,dt));camera.lookAt(target)}
+
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000||.016);last=now;const t=now/1000;updateWorld(dt,t);updateCamera(dt,t);if(state.started){state.playTime+=dt;const passive=passiveRate()*dt;state.cash+=passive;state.totalEarned+=passive;state.heat=clamp(state.heat-dt*(state.staff.security ? .45 : .04)*(1-state.perks.heat*.1),0,100);updatePlayer(dt);updateCustomers(dt,t);updateCash(dt);updateFloaters(dt);updateStaff(dt,t);updateEvents(dt);updateMusic();saveTimer+=dt;hudTimer+=dt;uiTimer+=dt;if(saveTimer>5){saveTimer=0;save()}if(hudTimer>.2){hudTimer=0;renderHUD()}if(uiTimer>.6){uiTimer=0;renderInventory();renderUpgrades()}}else{updateFloaters(dt)}renderer.render(scene,camera)}
+renderAll();checkAchievements();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
